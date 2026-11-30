@@ -2,7 +2,7 @@
 // Fonte principal: o compêndio completo importado pelo Mestre (fica no Firestore, só para usuários logados —
 // o conteúdo do Livro do Jogador NÃO vai para o repositório público).
 // Reserva: a amostra em public/data (algumas classes, espécies e magias), usada até o compêndio ser importado.
-import { CLASS_META, SPECIES_META } from '../core/rules.js';
+import { CLASS_META, SPECIES_META, EXTRA_SPECIES, EXTRA_SPELLS } from '../core/rules.js';
 
 let cache;
 
@@ -21,6 +21,9 @@ async function sample() {
 
 export function normalize(c) {
   c.classes.forEach((k) => Object.assign(k, { ...CLASS_META[k.id] }, k.atributoConjuracao ? { atributoConjuracao: k.atributoConjuracao } : {}));
+  // espécies e magias extras (ex.: Elfo Drow) entram mesmo no compêndio importado, sem sobrescrever o que já existir
+  for (const e of EXTRA_SPECIES) if (!c.species.some((s) => s.id === e.id)) c.species.push(structuredClone(e));
+  for (const m of EXTRA_SPELLS) if (!c.spells.some((s) => s.id === m.id)) c.spells.push({ ...m, desc: m.resumo });
   c.species.forEach((s) => Object.assign(s, SPECIES_META[s.id] || {}));
   c.byId = {};
   for (const key of ['spells', 'feats', 'backgrounds', 'species', 'classes', 'weapons', 'armor', 'gear']) {
