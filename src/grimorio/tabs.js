@@ -186,9 +186,10 @@ function fichaBind(ch, d, ctx) {
 // =========================================================== MAGIAS
 function magiasHtml(ch, d, ctx) {
   const S = ctx.S, C = S.comp, ui = S.ui;
-  const bonusIds = new Set(d.bonusSpells || []);
+  const spSpells = d.speciesSpells || [];
+  const bonusIds = new Set([...(d.bonusSpells || []), ...spSpells.map((x) => x.id)]);
   const known = (ch.build.spellsKnown || []).filter((id) => !bonusIds.has(id)), prepared = ch.build.spellsPrepared || [];
-  const bonusSpells = [...bonusIds].map((id) => C.byId.spells[id]).filter(Boolean).sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome));
+  const bonusSpells = [...(d.bonusSpells || [])].map((id) => C.byId.spells[id]).filter(Boolean).sort((a, b) => a.nivel - b.nivel || a.nome.localeCompare(b.nome));
   const slots = Object.entries(ch.state.spellSlots || {});
   const pactSlots = Object.entries(ch.state.pactSlots || {});
   const maxCircle = [...slots, ...pactSlots].reduce((a, [lv, s]) => (s.max > 0 ? Math.max(a, Number(lv)) : a), 0);
@@ -251,6 +252,12 @@ function magiasHtml(ch, d, ctx) {
   ${pactSlots.length ? `<section class="card slots"><h2>Magia de Pacto</h2>
     ${pactSlots.map(([lv, s]) => `<div class="lvl"><span>${lv}º</span>${Array.from({ length: s.max }, (_, i) =>
       `<button class="slotpip ${i < s.used ? 'used' : ''}" data-pactslot="${lv}" data-i="${i}" aria-label="Espaço de pacto ${i + 1}${i < s.used ? ', gasto' : ''}"></button>`).join('')}</div>`).join('')}
+  </section>` : ''}
+  ${spSpells.length ? `<section class="card stack"><div class="sectiontitle"><h2 style="margin:0">Magias de ${esc(d.speciesLabel)}</h2><span class="lvl-badge">sempre preparadas</span></div>
+    ${d.speciesCast ? `<div class="stats" style="grid-template-columns:repeat(3,1fr)"><div><b>${d.speciesCast.dc}</b><small>CD</small></div><div><b>${fmt(d.speciesCast.atk)}</b><small>Ataque mágico</small></div><div><b>${ABIL_NAME[d.speciesCast.atributo].slice(0, 3)}</b><small>Atributo</small></div></div>` : '<p class="empty-note" style="margin:0">Atributo de conjuração da linhagem não definido nesta ficha.</p>'}
+    <p class="empty-note" style="margin:0">Truques não gastam nada. As magias de círculo podem ser conjuradas 1× por Descanso Longo sem gastar espaço, ou com espaços de magia.</p>
+    <div class="stack">${spSpells.map((x) => C.byId.spells[x.id] && { s: C.byId.spells[x.id], x }).filter(Boolean).map(({ s, x }) => entry(`${esc(s.nome)} ${tags(s)}`, nivelTxt(s.nivel),
+      bonusBody(s) + (x.gratis ? `<button class="btn small" data-spfree="${s.id}">${(ch.state.speciesUses || {})[s.id] ? 'Uso grátis gasto — restaurar' : 'Usar conjuração grátis (1×/descanso longo)'}</button>` : ''), false, `data-k="e-${s.id}"`)).join('')}</div>
   </section>` : ''}
   ${bonusSpells.length ? `<section class="card stack"><div class="sectiontitle"><h2 style="margin:0">Magias da Subclasse</h2><span class="lvl-badge">sempre preparadas</span></div>
     <p class="empty-note" style="margin:0">Concedidas automaticamente pela subclasse — não contam no limite de magias conhecidas/preparadas, mas ainda gastam um espaço de magia ao conjurar.</p>
@@ -319,6 +326,10 @@ function magiasBind(ch, d, ctx) {
     const id = b.dataset.fx, lib = EFFECTS[id];
     ctx.save({ 'state.effects': [...(ch.state.effects || []), { uid: Math.random().toString(36).slice(2, 10), id, nome: lib.nome, rounds: lib.rounds }] });
     toast(`${lib.nome} ativo — CA/deslocamento ajustados. Veja em Combate › Efeitos ativos.`);
+  }));
+  app.querySelectorAll('[data-spfree]').forEach((b) => (b.onclick = () => {
+    const uses = ch.state.speciesUses || {}, id = b.dataset.spfree;
+    ctx.save({ 'state.speciesUses': { ...uses, [id]: !uses[id] } });
   }));
   app.querySelectorAll('[data-conc]').forEach((b) => (b.onclick = () =>
     ctx.save({ 'state.concentration': ch.state.concentration === b.dataset.conc ? null : b.dataset.conc })));

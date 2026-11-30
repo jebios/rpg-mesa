@@ -1,8 +1,9 @@
 // Grimório do Aventureiro — ficha do jogador (mobile-first).
 import { getBackend } from '../firebase/backend.js';
 import { loadCompendium } from '../compendium/loader.js';
-import { ABILITIES, SKILLS, buildCharacter, derive, fmt, mod, classesLabel, speciesLabel, weaponAttacks, inventoryOf } from '../core/rules.js';
+import { ABILITIES, SKILLS, SKILL_IDS_SPECIES, buildCharacter, derive, fmt, mod, classesLabel, speciesLabel, weaponAttacks, inventoryOf } from '../core/rules.js';
 import { roll } from '../core/dice.js';
+import { sortOrdem, currentRef } from '../core/initiative.js';
 import { EFFECTS, availableEffects, modsChips } from '../core/effects.js';
 import { hpAction } from '../ui/hp-actions.js';
 import { $, esc, store, toast, uid8, setPath, skipRerenderWhileTyping, CONDITIONS, COND_LABEL } from '../ui/util.js';
@@ -11,7 +12,7 @@ import { TAB_VIEWS } from './tabs.js';
 
 const app = $('#app');
 const S = {
-  be: null, comp: null, user: null, chId: null, ch: null, tab: 'combate', amount: '', off: [], prevHp: null,
+  be: null, comp: null, user: null, chId: null, ch: null, tab: 'combate', amount: '', off: [], prevHp: null, combat: null, combatCid: null, offCombat: null, prevVez: null,
   ui: { spellQ: '', spellLvl: 'all', spellMine: true, featQ: '', featCat: 'all', itemQ: '', libOpen: {} },
 };
 
@@ -29,7 +30,43 @@ function applyHpPatchLocal(patch) {
   render();
 }
 const lastKey = () => `rpgmesa:last:${S.user.uid}`;
-const stopAll = () => { S.off.forEach((f) => f()); S.off = []; };
+const stopAll = () => {
+  S.off.forEach((f) => f()); S.off = [];
+  S.offCombat?.(); S.offCombat = null; S.combat = null; S.combatCid = null; S.prevVez = null;
+};
+
+// Ordem de iniciativa em tempo real: acompanha a mesa em que a ficha está (muda se o jogador trocar de mesa).
+function watchCombatFor(ch) {
+  const cid = ch.campaignId || null;
+  if (cid === S.combatCid) return;
+  S.offCombat?.(); S.offCombat = null; S.combat = null; S.prevVez = null; S.combatCid = cid;
+  if (!cid) return;
+  S.offCombat = S.be.watchCombat(cid, (doc) => {
+    S.combat = doc;
+    const vez = doc?.ordem?.length ? currentRef(doc) : null;
+    if (vez && vez !== S.prevVez && vez === 'pc:' + S.chId && S.prevVez !== null && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    S.prevVez = vez;
+    if (S.ch) render();
+  });
+}
+
+// Card "Iniciativa" no topo da aba Combate: rodada, de quem é a vez e a ordem (sem PV nem CA dos outros).
+function combatOrderCard(ch) {
+  const c = S.combat;
+  if (!c?.ordem?.length) return '';
+  const meRef = 'pc:' + S.chId;
+  const lista = sortOrdem(c.ordem);
+  const vez = currentRef(c);
+  const minhaVez = vez === meRef;
+  const nome = (o) => (o.ref === meRef ? ch.name : o.nome || (o.ref.startsWith('npc:') ? 'Inimigo' : 'Aventureiro'));
+  return `<section class="card stack" id="initcard" style="${minhaVez ? 'border-color:var(--accent)' : ''}">
+    <div class="row" style="justify-content:space-between"><h2 style="margin:0">⚔️ Iniciativa</h2><b>Rodada ${c.rodada || 1}</b></div>
+    ${minhaVez ? '<p class="banner" role="status"><b>É a sua vez!</b></p>' : ''}
+    ${lista.map((o) => `<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding:.35rem 0">
+      <span>${o.ref === vez ? '<span class="chip" style="border-color:var(--accent);color:var(--accent)">▶ agora</span> ' : ''}${o.ref.startsWith('npc:') ? '🎭' : '🧑'} ${o.ref === meRef ? `<b>${esc(nome(o))} (você)</b>` : esc(nome(o))}</span>
+      <span class="muted">${o.iniciativa}</span></div>`).join('')}
+  </section>`;
+}
 const SKILL_NAME = Object.fromEntries(SKILLS.map(([id, n]) => [id, n]));
 const ABIL_NAME = Object.fromEntries(ABILITIES);
 
@@ -96,6 +133,7 @@ function showBuilder() {
       <div><label for="class">Classe</label><select id="class" name="class">
         ${C.classes.map((c) => `<option value="${c.id}">${esc(c.nome)}</option>`).join('')}</select></div>
       <div id="classinfo"></div>
+      <div id="spinfo" class="stack"></div>
     </section>
     ${C.backgrounds.length ? `<section class="card stack">
       <div><label for="bg">Antecedente</label><select id="bg" name="bg">
@@ -216,6 +254,16 @@ function showBuilder() {
     drawAbilities();
   }));
 
+  // Escolhas da espécie (hoje: Elfo Drow). Só aparece quando a espécie tem `escolhas`.
+  function drawSpecies() {
+    const sp = C.byId.species[form.species.value], esc_ = sp?.escolhas;
+    $('#spinfo').innerHTML = esc_ ? `<div class="row">
+      <div class="grow"><label for="sp-atr">Atributo de conjuração da linhagem</label><select id="sp-atr" name="sp_atr">
+        ${esc_.atributo.map((k) => `<option value="${k}">${ABIL_NAME[k]}</option>`).join('')}</select></div>
+      <div class="grow"><label for="sp-per">Sentidos Aguçados (perícia)</label><select id="sp-per" name="sp_per">
+        ${esc_.pericia.filter((p) => SKILL_IDS_SPECIES.includes(p)).map((p) => `<option value="${p}">${SKILL_NAME[p]}</option>`).join('')}</select></div></div>` : '';
+  }
+  form.species.onchange = drawSpecies; drawSpecies();
   form.class.onchange = drawClass;
   if (form.bg) form.bg.onchange = drawBg;
   drawClass(); drawBg(); drawAbilities();
@@ -227,6 +275,7 @@ function showBuilder() {
       name: form.name.value.trim(), ownerUid: S.user.uid, speciesId: form.species.value,
       classId: form.class.value, level: Number(form.level.value), abilities, backgroundId: form.bg?.value || null,
       skillProfs: [...form.querySelectorAll('[name=sk]:checked')].map((b) => b.value),
+      especie: form.sp_atr ? { atributo: form.sp_atr.value, pericia: form.sp_per.value } : null,
     }, C);
     try { openSheet(await S.be.createCharacter(data)); } catch (err) { toast(err.message); }
   };
@@ -242,7 +291,7 @@ function openSheet(chId) {
   S.off.push(S.be.watchCharacter(chId, (ch) => {
     if (!ch) return showHome();
     const prev = S.prevHp; S.prevHp = ch.state.hp.current + ch.state.hp.temp;
-    S.ch = ch; render();
+    S.ch = ch; watchCombatFor(ch); render();
     if (prev != null && prev !== S.prevHp) {
       const el = $('#hpcard'); el?.classList.add(S.prevHp < prev ? 'flash-dmg' : 'flash-heal');
       if (navigator.vibrate && S.prevHp < prev) navigator.vibrate(80);
@@ -372,6 +421,7 @@ function tabCombate(ch, d) {
   const down = hp.current === 0 && !dead;
   const conc = ch.state.concentration ? S.comp.byId.spells[ch.state.concentration] : null;
   return `
+  ${combatOrderCard(ch)}
   <section class="card stack" id="hpcard">
     <div class="hp-big"><div class="num">${hp.current}<small> / ${hp.max}</small></div>
       ${hp.temp ? `<div class="tmpv">+${hp.temp} temporários</div>` : ''}
@@ -522,7 +572,7 @@ function bindCombate(ch, d) {
     const byClass = (ch.state.hitDice.byClass || []).map((h) => ({ ...h, used: 0 }));
     await ctx.save({
       'state.hp': { ...ch.state.hp, current: ch.state.hp.max, temp: 0 },
-      'state.spellSlots': slots, 'state.pactSlots': pactSlots,
+      'state.spellSlots': slots, 'state.pactSlots': pactSlots, 'state.speciesUses': {},
       'state.hitDice': { ...ch.state.hitDice, byClass, used: 0 },
       'state.deathSaves': { success: 0, fail: 0 }, 'state.effects': [],
       'state.conditions': ch.state.conditions.filter((c) => !['inconsciente', 'estabilizado'].includes(c)),
