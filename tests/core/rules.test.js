@@ -253,3 +253,18 @@ describe('inventoryOf (v0.28)', () => {
     expect(r[1].uid).toBe('u1');
   });
 });
+
+describe('Elfo (Drow) — linhagem élfica', async () => {
+  const { EXTRA_SPECIES, speciesSpellsFor, buildCharacter, derive } = await import('../../src/core/rules.js');
+  const drow = EXTRA_SPECIES.find((s) => s.id === 'drow');
+  const comp = { species: [drow], classes: [{ id: 'mago', nome: 'Mago', dadoVida: 6, salvaguardas: ['int', 'sab'] }], backgrounds: [], spells: [] };
+  const mk = (level) => buildCharacter({ name: 'X', ownerUid: 'u', speciesId: 'drow', classId: 'mago', level, abilities: { for: 10, des: 14, con: 12, int: 16, sab: 10, car: 14 }, especie: { atributo: 'car', pericia: 'percepcao' } }, comp);
+  it('magias por nível: truque no 1, Fogo das Fadas no 3, Escuridão no 5', () => {
+    expect(speciesSpellsFor(mk(1).build, comp).map((x) => x.id)).toEqual(['luzes-dancantes']);
+    expect(speciesSpellsFor(mk(3).build, comp).map((x) => x.id)).toEqual(['luzes-dancantes', 'fogo-das-fadas']);
+    expect(speciesSpellsFor(mk(5).build, comp).map((x) => x.id)).toEqual(['luzes-dancantes', 'fogo-das-fadas', 'escuridao']);
+  });
+  it('perícia de Sentidos Aguçados entra nas proficiências', () => {
+    expect(mk(1).build.skillProfs).toContain('percepcao');
+  });
+});
