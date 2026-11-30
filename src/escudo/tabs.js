@@ -99,7 +99,16 @@ export function tabCombate(ctx) {
 export function bindCombate(ctx) {
   const { S, app, render } = ctx;
   const combat = () => S.combat || { ordem: [], turno: 0, rodada: 1 };
-  const save = (patch) => ctx.saveCombat({ ...combat(), ...patch });
+  // Os jogadores não podem ler NPCs nem fichas dos outros, então o nome e o tipo de cada combatente
+  // vão dentro do próprio documento de combate (é o que o Grimório mostra na ordem de iniciativa).
+  const info = (ref) => (ref.startsWith('pc:')
+    ? { nome: S.chars.find((c) => c.id === ref.slice(3))?.name, tipo: 'pc' }
+    : { nome: S.npcs.find((x) => x.id === ref.slice(4))?.nome, tipo: 'npc' });
+  const withNames = (ordem) => (ordem || []).map((o) => (o.nome ? o : { ...o, ...info(o.ref) }));
+  const save = (patch) => {
+    const merged = { ...combat(), ...patch };
+    return ctx.saveCombat({ ...merged, ordem: withNames(merged.ordem) });
+  };
   const valid = (o) => (o.ref.startsWith('pc:') ? S.chars.some((c) => c.id === o.ref.slice(3)) : S.npcs.some((x) => x.id === o.ref.slice(4)));
 
   app.querySelectorAll('[data-roll]').forEach((b) => (b.onclick = () => {
