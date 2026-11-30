@@ -81,6 +81,39 @@ export const THIRD_CASTERS = { 'cavaleiro-mistico': 'int', 'trapaceiro-arcano': 
 const THIRD = [[], [], [2], [3], [3], [3], [4, 2], [4, 2], [4, 2], [4, 3], [4, 3], [4, 3], [4, 3, 2], [4, 3, 2], [4, 3, 2], [4, 3, 3], [4, 3, 3], [4, 3, 3], [4, 3, 3, 1], [4, 3, 3, 1]];
 export const SPECIES_META = { anao: { pvPorNivel: 1 } };
 
+// Espécies extras (não dependem do compêndio importado do PDF): entram sempre na lista de espécies.
+// Drow = Elfo com a Linhagem Élfica Drow (D&D 2024). `escolhas` é o que o jogador define na criação;
+// `magiasBonus` usa o NÍVEL DO PERSONAGEM (soma de todas as classes) e fica sempre preparado.
+export const EXTRA_SPECIES = [{
+  id: 'drow', nome: 'Elfo (Drow)', tipo: 'Humanoide', tamanho: 'Médio (cerca de 1,50 a 1,80 m)', deslocamento: '9 m',
+  intro: 'Linhagem Élfica Drow: elfos moldados pela Umbraeterna, com visão no escuro aprimorada e magia inata.',
+  escolhas: { atributo: ['int', 'sab', 'car'], pericia: ['intuicao', 'percepcao', 'sobrevivencia'] },
+  magiasBonus: [{ nivel: 1, spellIds: ['luzes-dancantes'] }, { nivel: 3, spellIds: ['fogo-das-fadas'], gratis: true }, { nivel: 5, spellIds: ['escuridao'], gratis: true }],
+  tracos: [
+    { nome: 'Ancestralidade Feérica', desc: 'Você tem Vantagem nas salvaguardas para evitar ou encerrar a condição Enfeitiçado.' },
+    { nome: 'Sentidos Aguçados', desc: 'Você tem proficiência em uma destas perícias, à sua escolha: Intuição, Percepção ou Sobrevivência.' },
+    { nome: 'Transe', desc: 'Você não precisa dormir e magia não pode forçá-lo a dormir. Você completa um Descanso Longo em 4 horas meditando, mantendo a consciência do ambiente enquanto revisita memórias.' },
+    { nome: 'Linhagem Élfica: Drow', desc: '**Nível 1:** o alcance da sua Visão no Escuro (18 m) aumenta para **36 m**, e você aprende o truque **Luzes Dançantes**.\n\n**Nível 3:** você aprende a magia **Fogo das Fadas**.\n\n**Nível 5:** você aprende a magia **Escuridão**.\n\nFogo das Fadas e Escuridão ficam sempre preparadas. Você pode conjurar cada uma delas uma vez sem gastar espaço de magia (recupera no Descanso Longo) e também pode conjurá-las com seus espaços de magia. O atributo de conjuração (Inteligência, Sabedoria ou Carisma) é escolhido ao criar o personagem.' },
+  ],
+}];
+// Resumos de reserva das magias da linhagem, usados só se o compêndio importado não tiver a magia.
+export const EXTRA_SPELLS = [
+  { id: 'luzes-dancantes', nome: 'Luzes Dançantes', nivel: 0, escola: 'Ilusão', tempo: 'Ação', alcance: '36 m', componentes: 'V, S, M', duracao: 'Concentração, até 1 minuto', concentracao: true, classes: ['bardo', 'feiticeiro', 'mago'], resumo: 'Cria até quatro luzes do tamanho de tochas que flutuam e podem ser movidas como Ação Bônus.' },
+  { id: 'fogo-das-fadas', nome: 'Fogo das Fadas', nivel: 1, escola: 'Evocação', tempo: 'Ação', alcance: '18 m', componentes: 'V', duracao: 'Concentração, até 1 minuto', concentracao: true, classes: ['bardo', 'druida'], resumo: 'Cubo de 6 m: quem falhar na salvaguarda de Destreza fica delineado por luz, não ganha benefício de invisibilidade e dá Vantagem nos ataques contra si.' },
+  { id: 'escuridao', nome: 'Escuridão', nivel: 2, escola: 'Evocação', tempo: 'Ação', alcance: '18 m', componentes: 'V, M', duracao: 'Concentração, até 10 minutos', concentracao: true, classes: ['bruxo', 'feiticeiro', 'mago'], resumo: 'Esfera de escuridão mágica de 4,5 m de raio. Visão no Escuro comum não enxerga nela.' },
+];
+export const SKILL_IDS_SPECIES = ['intuicao', 'percepcao', 'sobrevivencia'];
+
+const speciesOf = (build, comp) => (comp.byId ? comp.byId.species[build.speciesId] : comp.species.find((s) => s.id === build.speciesId));
+const totalLevel = (build) => (build.classes || []).reduce((a, c) => a + (Number(c.level) || 0), 0);
+
+/** Magias concedidas pela espécie no nível atual: [{ id, gratis }]. */
+export function speciesSpellsFor(build, comp) {
+  const sp = speciesOf(build, comp);
+  const lvl = totalLevel(build);
+  return (sp?.magiasBonus || []).filter((t) => lvl >= t.nivel).flatMap((t) => t.spellIds.map((id) => ({ id, gratis: !!t.gratis })));
+}
+
 export const levelOf = (ch) => ch.build.classes.reduce((a, c) => a + c.level, 0);
 
 // Tabela oficial de truques/magias por nível de CLASSE (D&D 2024 PHB, níveis 1–20).
@@ -304,14 +337,15 @@ export function hpBonusPerLevel(build) {
 
 /** Monta uma ficha nova a partir das escolhas + compêndio. */
 export function buildCharacter(o, comp) {
-  const { name, ownerUid, speciesId, classId, level, abilities, backgroundId = null, skillProfs = [], feats = [] } = o;
+  const { name, ownerUid, speciesId, classId, level, abilities, backgroundId = null, skillProfs = [], feats = [], especie = null } = o;
   const cls = comp.classes.find((c) => c.id === classId);
   const bg = comp.backgrounds?.find((b) => b.id === backgroundId);
   const lvl = Number(level) || 1;
   const build = {
     speciesId, backgroundId, classes: [{ classId, level: lvl, subclassId: null }],
     abilities, saveProfs: [...(cls.salvaguardas || [])],
-    skillProfs: [...new Set([...skillProfs, ...(bg?.pericias || [])])], expertise: [],
+    skillProfs: [...new Set([...skillProfs, ...(bg?.pericias || []), ...(especie?.pericia ? [especie.pericia] : [])])], expertise: [],
+    ...(especie ? { especie } : {}), // escolhas da espécie (Drow: atributo de conjuração e perícia de Sentidos Aguçados)
     feats: [...(bg?.talentoId ? [{ id: bg.talentoId, origem: 'Antecedente' }] : []), ...feats],
     training: {
       armas: cls.armas || '', armaduras: cls.armaduras || '',
@@ -392,6 +426,9 @@ export function derive(ch, comp) {
     speciesLabel: speciesLabel(ch.build, comp),
     spellCaps: spellCaps(ch.build),
     bonusSpells: bonusSpellsFor(ch.build, comp),
+    speciesSpells: speciesSpellsFor(ch.build, comp),
+    speciesCast: (ch.build.especie?.atributo && speciesOf(ch.build, comp)?.magiasBonus)
+      ? { atributo: ch.build.especie.atributo, dc: 8 + pb + mod(abilities[ch.build.especie.atributo]), atk: pb + mod(abilities[ch.build.especie.atributo]) } : null,
     mods: Object.fromEntries(ABILITIES.map(([k]) => [k, mod(abilities[k])])),
     saves: Object.fromEntries(ABILITIES.map(([k]) => [k, mod(abilities[k]) + (saveProfs.includes(k) ? pb : 0)])),
     skills: SKILLS.map(([id, nome, ab]) => ({ id, nome, ab, prof: skillProfs.includes(id), exp: expertise.includes(id), bonus: skillBonus(id, ab) })),
