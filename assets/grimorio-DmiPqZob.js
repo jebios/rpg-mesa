@@ -179,38 +179,34 @@ import"./pwa-Dtf0izBC.js";import{e as u,A as B,n as _,$ as v,q as da,t as E,E as
     ${$.map(c=>`<div class="libitem"><div class="info"><b>${u(c.nome)}</b><small>${u(c.custo||"")}${c.peso?" · "+u(c.peso):""} ${f(c)?"· "+f(c):""}</small></div>
       <button class="btn small primary" data-additem="${c.id}">+</button></div>`).join("")}
     ${t.length>=2&&!$.length?'<p class="empty-note">Nada encontrado — crie um item personalizado abaixo.</p>':""}
-    <form class="stack" id="custom">
-      <p class="empty-note" style="margin:0">Não achou na busca? Crie um item personalizado:</p>
-      <div class="row" style="flex-wrap:wrap;gap:.5rem">
-        <input id="cname" class="grow" placeholder="Nome do item" required style="width:auto" aria-label="Nome do item" />
-        <select id="ccat" aria-label="Categoria do item">
+    <form class="stack" id="custom" style="gap:.5rem">
+      <p class="empty-note" style="margin:0">Não achou? Crie o seu item:</p>
+      <div class="row" style="gap:.5rem;flex-wrap:nowrap">
+        <input id="cname" class="grow" placeholder="Nome do item" required style="width:auto;min-width:0" aria-label="Nome do item" />
+        <input id="cqty" type="number" min="1" inputmode="numeric" value="1" style="width:4rem" aria-label="Quantidade" />
+      </div>
+      <div class="row" style="gap:.5rem;flex-wrap:nowrap">
+        <select id="ccat" aria-label="Categoria do item" style="width:auto">
           <option value="outro">Outro</option>
           <option value="arma">Arma</option>
           <option value="armadura">Armadura</option>
           <option value="pocao">Poção</option>
         </select>
+        <input id="cweight" placeholder="Peso kg" inputmode="decimal" style="width:5.5rem" aria-label="Peso em kg" />
+        <input id="cdetail" class="grow" placeholder="Nota (opcional)" style="width:auto;min-width:0" aria-label="Detalhes do item" />
       </div>
-      <div class="row" style="flex-wrap:wrap;gap:.5rem">
-        <input id="cweight" placeholder="Peso (kg)" inputmode="decimal" style="width:7rem" aria-label="Peso em kg" />
-        <input id="cqty" type="number" min="1" inputmode="numeric" value="1" placeholder="Qtd." style="width:5.5rem" aria-label="Quantidade" />
+      <div id="c-arma-fields" class="row" style="display:none;gap:.5rem;flex-wrap:wrap;align-items:center">
+        <input id="cdano" class="grow" placeholder="Dano (ex.: 1d6 Cortante)" style="width:auto;min-width:8rem" aria-label="Dano da arma" />
+        <label class="chk"><input type="checkbox" id="cranged"> Distância</label>
+        <label class="chk"><input type="checkbox" id="cfinesse"> Acuidade</label>
       </div>
-      <div id="c-arma-fields" class="stack" style="display:none">
-        <input id="cdano" placeholder="Dano (ex.: 1d6 Cortante) — pra aparecer no cálculo de ataque" aria-label="Dano da arma" />
-        <div class="row" style="gap:1rem;flex-wrap:wrap">
-          <label class="chk"><input type="checkbox" id="cranged"> À distância (usa Destreza)</label>
-          <label class="chk"><input type="checkbox" id="cfinesse"> Acuidade (usa o maior de Força/Destreza)</label>
-        </div>
+      <div id="c-armadura-fields" class="row" style="display:none;gap:.5rem;flex-wrap:wrap;align-items:center">
+        <input id="ccabase" type="number" inputmode="numeric" placeholder="CA" style="width:4.5rem" aria-label="CA base da armadura" />
+        <label class="chk"><input type="checkbox" id="ccadex" checked> + Des</label>
+        <input id="ccadexmax" type="number" inputmode="numeric" placeholder="Máx. Des" style="width:5.5rem" aria-label="Limite do bônus de Destreza" />
+        <small class="muted">Sem "+ Des" = bônus fixo (ex.: escudo +2).</small>
       </div>
-      <div id="c-armadura-fields" class="stack" style="display:none">
-        <div class="row" style="flex-wrap:wrap;gap:.5rem;align-items:center">
-          <input id="ccabase" type="number" inputmode="numeric" placeholder="CA base" style="width:6rem" aria-label="CA base da armadura" />
-          <label class="chk"><input type="checkbox" id="ccadex" checked> + Destreza</label>
-          <input id="ccadexmax" type="number" inputmode="numeric" placeholder="Limite Des. (opcional)" style="width:9.5rem" aria-label="Limite do bônus de Destreza" />
-        </div>
-        <p class="empty-note" style="margin:0">Um item sem "+ Destreza" marcado entra como bônus fixo (ex.: um escudo, CA +2) — pra aparecer na Classe de Armadura calculada.</p>
-      </div>
-      <input id="cdetail" placeholder="Notas, efeito… (opcional)" aria-label="Detalhes do item" />
-      <button class="btn small primary">+ Adicionar item personalizado</button>
+      <button class="btn small primary">+ Adicionar item</button>
     </form>
   </section>`}function re(e,o,a){const r=a.S,l=a.app,p=r.comp,s=_(e),n={pc:0,pp:0,pe:0,po:0,pl:0,...e.coins||{}},t=f=>a.save({inventory:f});l.querySelectorAll("[data-coin]").forEach(f=>f.onchange=()=>a.save({coins:{...n,[f.dataset.coin]:Math.max(0,Number(f.value)||0)}})),l.querySelectorAll("[data-cop]").forEach(f=>f.onclick=m=>{m.preventDefault();const w=Number(v("#coinamt").value),A=v("#coinkind").value;if(!w)return a.toast("Digite a quantidade.");const b=n[A]+(f.dataset.cop==="+"?w:-w);if(b<0)return a.toast(`Não há ${w} ${A.toUpperCase()} suficientes.`);a.save({coins:{...n,[A]:b}})}),v("#itemq").oninput=f=>{r.ui.itemQ=f.target.value,O("iq",a.render,250)},l.querySelectorAll("[data-additem]").forEach(f=>f.onclick=()=>{const m=p.items.find(A=>A.id===f.dataset.additem),w=s.find(A=>A.itemId===m.id);t(w?s.map(A=>A===w?{...A,qtd:Number(A.qtd)+1}:A):[...s,{uid:fa(),itemId:m.id,nome:m.nome,qtd:1,peso:m.peso||"",equipado:!1,sintonizado:!1,notas:""}]),a.toast(`${m.nome} adicionado.`)});const $=()=>{const f=v("#ccat").value;v("#c-arma-fields").style.display=f==="arma"?"":"none",v("#c-armadura-fields").style.display=f==="armadura"?"":"none"};v("#ccat").onchange=$,$(),v("#custom").onsubmit=f=>{f.preventDefault();const m=v("#cname").value.trim();if(!m)return;const w=v("#cweight").value.trim(),A=Math.max(1,Number(v("#cqty").value)||1),b=v("#ccat").value,g={uid:fa(),itemId:null,nome:m,categoria:b,qtd:A,peso:w?`${w} kg`:"",equipado:!1,sintonizado:!1,notas:v("#cdetail").value.trim()};if(b==="arma"){const k=v("#cdano").value.trim();k&&(g.dano=k),g.ranged=v("#cranged").checked,g.finesse=v("#cfinesse").checked}else if(b==="armadura"){const k=Number(v("#ccabase").value);k&&(g.ca=k),g.caDex=v("#ccadex").checked;const y=v("#ccadexmax").value.trim();y&&(g.caDexMax=Number(y))}t([...s,g]),a.toast(`${m} adicionado.`)};const i=(f,m)=>t(s.map(w=>w.uid===f?m(w):w));l.querySelectorAll("[data-qty]").forEach(f=>f.onclick=()=>i(f.dataset.qty,m=>({...m,qtd:Math.max(0,Number(m.qtd)+Number(f.dataset.d))}))),l.querySelectorAll("[data-equip]").forEach(f=>f.onchange=()=>i(f.dataset.equip,m=>({...m,equipado:f.checked}))),l.querySelectorAll("[data-attune]").forEach(f=>f.onchange=()=>{if(f.checked&&s.filter(m=>m.sintonizado).length>=3)return f.checked=!1,a.toast("Limite de 3 itens sintonizados.");i(f.dataset.attune,m=>({...m,sintonizado:f.checked}))}),l.querySelectorAll("[data-inote]").forEach(f=>f.oninput=()=>O("in"+f.dataset.inote,()=>i(f.dataset.inote,m=>({...m,notas:f.value})))),l.querySelectorAll("[data-rmitem]").forEach(f=>f.onclick=()=>t(s.filter(m=>m.uid!==f.dataset.rmitem))),G(l,"itens")}function de(e,o,a){const r=a.S.maps||[];return e.campaignId?`<section class="card stack"><h2>🗺️ Mapas da mesa</h2>
     ${r.length?r.map(l=>`<button class="mapv-row" data-mapopen="${u(l.id)}"><span class="mapv-ico">🗺️</span><span><b>${u(l.nome)}</b><br><small class="muted">Toque para abrir · suas marcações são privadas</small></span></button>`).join(""):'<p class="empty-note">O Mestre ainda não compartilhou nenhum mapa.</p>'}
