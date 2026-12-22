@@ -10,11 +10,11 @@
   <link rel="icon" href="./favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
   <link rel="apple-touch-icon" href="./icons/icon-180.png" />
-  <script type="module" crossorigin src="./assets/grimorio-v15.js"></script>
+  <script type="module" crossorigin src="./assets/grimorio-v16.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/pwa-Dtf0izBC.js">
-  <link rel="modulepreload" crossorigin href="./assets/mapviewer-v15.js">
+  <link rel="modulepreload" crossorigin href="./assets/mapviewer-v16.js">
   <link rel="stylesheet" crossorigin href="./assets/pwa-CwKx71C4.css">
-  <link rel="stylesheet" crossorigin href="./assets/grimorio-v15.css">
+  <link rel="stylesheet" crossorigin href="./assets/grimorio-v16.css">
 </head>
 <body>
   <div id="app"><p class="muted" style="padding:1rem">Carregando…</p></div>
@@ -22,7 +22,7 @@
   /* Aviso de diagnóstico: se o app continuar em "Carregando…", lista quais arquivos estão faltando no site. */
   setTimeout(function(){var a=document.getElementById("app");if(!a||a.textContent.indexOf("Carregando")<0)return;
     var fs=[].map.call(document.querySelectorAll("script[src],link[rel=stylesheet],link[rel=modulepreload]"),function(e){return e.getAttribute("src")||e.getAttribute("href")});
-    fs.push("./assets/backend-firebase-v15.js","./assets/backend-local-v15.js");
+    fs.push("./assets/backend-firebase-v16.js","./assets/backend-local-v16.js");
     Promise.all(fs.map(function(f){return fetch(f,{method:"HEAD",cache:"no-store"}).then(function(r){return r.ok?null:f.replace("./","")+" (erro "+r.status+")"}).catch(function(){return f.replace("./","")+" (sem resposta)"})})).then(function(m){m=m.filter(Boolean);
       a.innerHTML='<div style="padding:1rem;line-height:1.6"><b>Não consegui carregar o app.</b><br>'+(m.length?"Arquivos que faltam no site:<br><code>"+m.join("<br>")+"</code><br><br>Envie esses arquivos para a pasta <b>assets</b> do repositório, faça commit e aguarde a publicação.":"Os arquivos existem. Feche o app por completo e abra de novo, ou limpe os dados do site no navegador.")+"</div>"})},6000);
   </script>
